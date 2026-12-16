@@ -1,5 +1,7 @@
 # Concurso IES FERNANDO III
 
+**▶ [Jugar ahora](https://carlestc.github.io/Concurso-Fernando-III/)**
+
 Juego de preguntas por equipos al estilo Baamboozle para repasar la informática de 4º de ESO. Hay 50 preguntas sobre representación de la información, unidades de medida, hardware y sistemas operativos, de las que 12 son difíciles. Además, hay eventos sorpresa que suman, quitan, roban o intercambian puntos.
 
 ## Cómo se juega
