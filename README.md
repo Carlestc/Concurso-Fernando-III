@@ -17,9 +17,6 @@ Juego de preguntas por equipos al estilo Baamboozle para repasar la informática
 
 **Deshacer** anula la última jugada. Los botones **−5** y **+5** de cada equipo sirven para corregir los puntos a mano. La partida se guarda en el navegador, así que puedes recargar la página sin perderla.
 
-## Publicarlo con GitHub Pages
-
-Ve a **Settings → Pages**. En **Branch**, elige `main` y la carpeta `/ (root)`, y pulsa **Save**. Al cabo de un par de minutos el juego estará en `https://carlestc.github.io/concurso-fernando-iii/`.
 
 ## Cambiar las preguntas
 
