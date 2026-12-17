@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm test
+      - name: Verify static assets and server
+        run: |
+          npm run serve >/tmp/concurso.log 2>&1 &
+          server_pid=$!
+          trap 'kill $server_pid' EXIT
+          for attempt in 1 2 3 4 5; do
+            curl --fail --silent --show-error http://127.0.0.1:4173/index.html >/dev/null && break
+            sleep 1
+          done
+          curl --fail --silent --show-error http://127.0.0.1:4173/styles.css >/dev/null
+          curl --fail --silent --show-error http://127.0.0.1:4173/js/app.js >/dev/null
+          curl --fail --silent --show-error http://127.0.0.1:4173/favicon.svg >/dev/null
