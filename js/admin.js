@@ -31,7 +31,15 @@ function requireChange(result) {
   }
 }
 
-export function openAdmin({ show, close }) {
+async function refreshAfterChange(refresh) {
+  try {
+    await refresh();
+  } catch (error) {
+    throw new Error(`El cambio se guardó, pero no se pudo actualizar la lista. Comprueba el banco antes de repetirlo. ${error.message}`);
+  }
+}
+
+export function openAdmin({ show, close, isActive }) {
   const status = node("p", "", "hint");
   status.setAttribute("role", "status");
 
@@ -62,6 +70,7 @@ export function openAdmin({ show, close }) {
       run(submit, async () => {
         await db.login(email.value.trim(), password.value);
         password.value = "";
+        if (!isActive(status)) return;
         await showBanks();
       });
     });
@@ -70,6 +79,7 @@ export function openAdmin({ show, close }) {
 
   async function showBanks() {
     const banks = await db.listBanks();
+    if (!isActive(status)) return;
     const container = node("div", null, "admin-list");
     const form = node("form", null, "form");
     const [label, name] = field("Nombre del nuevo banco");
@@ -80,7 +90,7 @@ export function openAdmin({ show, close }) {
       event.preventDefault();
       run(submit, async () => {
         requireChange(await db.createBank(name.value.trim()));
-        await showBanks();
+        await refreshAfterChange(showBanks);
       });
     });
     banks.forEach(bank => {
@@ -99,6 +109,7 @@ export function openAdmin({ show, close }) {
 
   async function showQuestions(bank) {
     const questions = await db.listQuestions(bank.id);
+    if (!isActive(status)) return;
     const nameForm = node("form", null, "form");
     const [nameLabel, name] = field("Nombre del banco");
     name.value = bank.name;
@@ -109,7 +120,7 @@ export function openAdmin({ show, close }) {
       event.preventDefault();
       run(rename, async () => {
         requireChange(await db.renameBank(bank.id, name.value.trim()));
-        await showQuestions({ ...bank, name: name.value.trim() });
+        await refreshAfterChange(() => showQuestions({ ...bank, name: name.value.trim() }));
       });
     });
 
@@ -143,7 +154,7 @@ export function openAdmin({ show, close }) {
         requireChange(editing
           ? await db.updateQuestion(editing, values)
           : await db.createQuestion(bank.id, values));
-        await showQuestions(bank);
+        await refreshAfterChange(() => showQuestions(bank));
       });
     });
     const bulkDetails = node("details", null, "bulk");
@@ -173,14 +184,10 @@ export function openAdmin({ show, close }) {
       event.preventDefault();
       run(bulkSubmit, async () => {
         const entries = parseBulkQuestions(bulkText.value, bulkDifficulty.value);
-        let result;
         try {
-          result = await db.createQuestions(bank.id, entries);
+          await db.createQuestions(bank.id, entries);
         } catch (error) {
           throw new Error(`No se pudo confirmar la importación. Comprueba el banco antes de volver a intentarlo. ${error.message}`);
-        }
-        if (!Array.isArray(result) || result.length !== entries.length) {
-          throw new Error("No se pudo confirmar toda la importación. Comprueba el banco antes de volver a intentarlo.");
         }
         bulkText.value = "";
         try {
@@ -213,7 +220,7 @@ export function openAdmin({ show, close }) {
         if (!window.confirm("¿Eliminar esta pregunta?")) return;
         run(remove, async () => {
           requireChange(await db.deleteQuestion(item.id));
-          await showQuestions(bank);
+          await refreshAfterChange(() => showQuestions(bank));
         });
       }, "ko");
       row.append(details, edit, remove);
@@ -224,7 +231,7 @@ export function openAdmin({ show, close }) {
       if (!window.confirm("¿Eliminar este banco y todas sus preguntas?")) return;
       run(removeBank, async () => {
         requireChange(await db.deleteBank(bank.id));
-        await showBanks();
+        await refreshAfterChange(showBanks);
       });
     }, "ko");
     show([

@@ -31,6 +31,7 @@ async function list(path) {
   const results = [];
   for (let offset = 0; ; offset += 1000) {
     const page = await request(`${path}&limit=1000&offset=${offset}`);
+    if (!Array.isArray(page)) throw new Error("Supabase devolvió una lista inesperada.");
     results.push(...page);
     if (page.length < 1000) return results;
   }
@@ -55,7 +56,7 @@ export function logout() {
 }
 
 export function listBanks() {
-  return list("/rest/v1/question_banks?select=id,name&order=name.asc");
+  return list("/rest/v1/question_banks?select=id,name&order=name.asc,id.asc");
 }
 
 export function listQuestions(bankId) {
@@ -90,8 +91,7 @@ export function createQuestions(bankId, questions) {
   return request("/rest/v1/questions", {
     method: "POST",
     body: questions.map(question => ({ ...question, bank_id: bankId })),
-    authenticated: true,
-    representation: true
+    authenticated: true
   });
 }
 

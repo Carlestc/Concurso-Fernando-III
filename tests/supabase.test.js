@@ -40,7 +40,7 @@ test("bulk import sends all questions in one authenticated request", async t => 
     calls.push({ url, options });
     if (url.includes("/auth/")) return new Response(JSON.stringify({ access_token: "test-token" }));
     if (url.includes("game_admins")) return new Response(JSON.stringify([{ user_id: "admin" }]));
-    return new Response(JSON.stringify([{ id: "1" }, { id: "2" }]));
+    return new Response(null, { status: 201 });
   };
   await db.login("admin@example.invalid", "not-a-real-password");
   const entries = [
@@ -50,5 +50,18 @@ test("bulk import sends all questions in one authenticated request", async t => 
   await db.createQuestions("bank-id", entries);
   assert.equal(calls.length, 3);
   assert.equal(calls[2].options.headers.Authorization, "Bearer test-token");
+  assert.equal(calls[2].options.headers.Prefer, undefined);
   assert.deepEqual(JSON.parse(calls[2].options.body), entries.map(entry => ({ ...entry, bank_id: "bank-id" })));
+});
+
+test("bank lists use a stable order and reject malformed responses", async t => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  let requestUrl;
+  globalThis.fetch = async url => {
+    requestUrl = url;
+    return new Response(JSON.stringify({ error: "unexpected" }));
+  };
+  await assert.rejects(db.listBanks(), /lista inesperada/);
+  assert.match(requestUrl, /order=name\.asc,id\.asc/);
 });

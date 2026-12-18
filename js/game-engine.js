@@ -1,10 +1,7 @@
-import { Q, H, EV } from "./data.js";
+import { EV } from "./data.js";
 
 export const KEY = "bz-info-4eso-v2";
 export const MAXE = 30;
-export const DEFAULT_QUESTIONS = Q.map(([question, answer], i) => ({
-  question, answer, difficulty: i >= H ? "hard" : "normal"
-}));
 
 export function shuffle(items) {
   const result = [...items];
@@ -15,7 +12,7 @@ export function shuffle(items) {
   return result;
 }
 
-export function clampQ(value, total = Q.length) {
+export function clampQ(value, total) {
   return Math.max(5, Math.min(total, Math.round(Number(value)) || total));
 }
 
@@ -29,7 +26,7 @@ export function clampE(value) {
   return Number.isFinite(number) ? Math.max(0, Math.min(MAXE, number)) : 12;
 }
 
-export function counts(nq, availableNormal = H, availableHard = Q.length - H) {
+export function counts(nq, availableNormal, availableHard) {
   let hard = Math.min(availableHard, Math.round(nq * 0.25));
   let normal = nq - hard;
   if (normal > availableNormal) {
@@ -39,8 +36,9 @@ export function counts(nq, availableNormal = H, availableHard = Q.length - H) {
   return { normal, hard };
 }
 
-export function fresh(names, nq, ne, tm, questions = DEFAULT_QUESTIONS, bank = null) {
-  if (questions.length < 5) throw new Error("El banco necesita al menos 5 preguntas.");
+export function fresh(names, nq, ne, tm, questions, bank) {
+  if (!Array.isArray(questions) || questions.length < 5) throw new Error("El banco necesita al menos 5 preguntas.");
+  if (!bank?.id || !bank?.name) throw new Error("Selecciona un banco de preguntas.");
   names = names || ["Equipo 1", "Equipo 2", "Equipo 3", "Equipo 4"];
   nq = clampQ(nq || questions.length, questions.length);
   ne = clampE(ne == null ? 12 : ne);
@@ -75,12 +73,11 @@ export function fresh(names, nq, ne, tm, questions = DEFAULT_QUESTIONS, bank = n
 export function load(raw) {
   try {
     const value = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (value && !value.questions) {
-      value.questions = DEFAULT_QUESTIONS;
-      value.bank = null;
-    }
     if (
       value &&
+      value.bank &&
+      typeof value.bank.id === "string" && value.bank.id.length > 0 &&
+      typeof value.bank.name === "string" && value.bank.name.length > 0 &&
       Array.isArray(value.tiles) &&
       Array.isArray(value.names) &&
       Array.isArray(value.sc) &&
@@ -91,8 +88,12 @@ export function load(raw) {
         typeof q.answer === "string" && ["normal", "hard"].includes(q.difficulty)) &&
       value.names.length >= 2 &&
       value.names.length <= 6 &&
+      value.names.every(name => typeof name === "string" && name.trim().length > 0) &&
       value.sc.length === value.names.length &&
+      value.sc.every(Number.isFinite) &&
+      value.tiles.length > 0 &&
       value.used.length === value.tiles.length &&
+      value.used.every(used => typeof used === "boolean") &&
       value.tiles.every(tile => tile &&
         (tile.t === "q" ? Number.isInteger(tile.i) && tile.i >= 0 && tile.i < value.questions.length
                         : tile.t === "e" && Number.isInteger(tile.i) && tile.i >= 0 && tile.i < EV.length)) &&

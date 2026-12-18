@@ -1,8 +1,8 @@
-# Concurso IES FERNANDO III
+# Concurso IES FERNANDO III · Versión 1.0
 
 **▶ [Jugar ahora](https://carlestc.github.io/Concurso-Fernando-III/)**
 
-Juego de preguntas por equipos al estilo Baamboozle para repasar la informática de 4º de ESO. Hay 50 preguntas sobre representación de la información, unidades de medida, hardware y sistemas operativos, de las que 12 son difíciles. Además, hay eventos sorpresa que suman, quitan, roban o intercambian puntos.
+Juego de preguntas por equipos al estilo Baamboozle, con bancos temáticos compartidos. Hay eventos sorpresa que suman, quitan, roban o intercambian puntos.
 
 ## Desarrollo
 
@@ -19,22 +19,26 @@ Abre `http://localhost:4173`. La estructura está separada en `index.html`, `sty
 
 1. Inicia el servidor local indicado arriba o entra en la página de GitHub Pages.
 2. En **Ajustes** elige:
-   - un banco de preguntas incluido o compartido;
+   - un banco de preguntas compartido;
    - el número de preguntas, desde 5 hasta las disponibles en el banco;
    - el número de eventos sorpresa, de 0 a 30;
    - el tiempo por pregunta, de 0 (sin tiempo) a 60 segundos;
    - el número de equipos, de 2 a 6, y sus nombres.
 3. Por turnos, cada equipo elige una casilla del tablero.
-   - **Pregunta:** las normales valen 10 puntos y las difíciles 20. Si un equipo falla, otro puede rebotar por la mitad de puntos.
+   - **Pregunta:** las normales valen 10 puntos y las difíciles 20. Marca si el equipo acierta o falla sin enseñar la respuesta. Si falla, los demás pueden responder de rebote; selecciona el equipo que acierta para darle la mitad de puntos, o **Nadie**. Después se muestra la respuesta y se pulsa **Continuar**.
    - **Evento sorpresa:** puntos gratis, comodín, mala suerte, reinicio, doble, mitad, bomba, revolución, Robin Hood, ladrón, intercambio o regalo.
 4. Al terminar todas las casillas, aparece qué equipo ha ganado.
 
-**Deshacer** anula la última jugada. Los botones **−5** y **+5** de cada equipo sirven para corregir los puntos a mano. La partida se guarda en el navegador, así que puedes recargar la página sin perderla.
+**Nueva partida** abre los ajustes antes de empezar. **Deshacer** anula la última jugada. Los botones **−5** y **+5** de cada equipo sirven para corregir los puntos a mano. La partida se guarda en el navegador, así que puedes recargar la página sin perderla.
+
+Si el navegador bloquea el almacenamiento, el juego muestra un aviso y la partida no sobrevivirá a una recarga.
 
 
 ## Bancos compartidos con Supabase
 
-Los bancos compartidos se consultan desde cualquier dispositivo con conexión. Las preguntas y sus respuestas son públicas: no deben contener información privada. El banco original de informática sigue incluido en `js/data.js` y está disponible sin conexión. Cada partida guarda una copia de sus preguntas en el navegador, por lo que cambiar un banco no altera una partida en curso.
+Los bancos compartidos se consultan desde cualquier dispositivo con conexión. Las preguntas y sus respuestas son públicas: no deben contener información privada. No hay preguntas incluidas en el código; para empezar una partida necesitas conexión y un banco con al menos cinco preguntas. Cada partida guarda una copia de sus preguntas en el navegador, por lo que cambiar un banco no altera una partida en curso.
+
+Las partidas antiguas que utilizaban el banco incluido ya no se recuperan; debes iniciar una nueva con un banco compartido. Las partidas guardadas de bancos compartidos sí se pueden continuar.
 
 Para configurar el proyecto:
 

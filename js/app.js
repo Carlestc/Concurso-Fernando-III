@@ -9,26 +9,38 @@ import {
   clampE,
   fresh,
   load,
-  applyEvent,
-  DEFAULT_QUESTIONS
+  applyEvent
 } from "./game-engine.js";
 
 const $ = id => document.getElementById(id);
 let history = [];
 let tick = null;
+let endTimeout = null;
+
+function warnStorage() {
+  const warning = $("storage-warning");
+  warning.textContent = "No se puede guardar la partida en este navegador. No recargues la página si quieres conservarla.";
+  warning.hidden = false;
+}
 
 function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
-    // The game remains usable when storage is unavailable.
+    warnStorage();
   }
 }
 
-let state = load(localStorage.getItem(KEY)) || fresh();
+let savedGame = null;
+try {
+  savedGame = localStorage.getItem(KEY);
+} catch {
+  warnStorage();
+}
+let state = load(savedGame);
 
-function snapshot() {
-  history.push(JSON.stringify(state));
+function snapshot(restoreNames = false) {
+  history.push({ value: JSON.stringify(state), restoreNames });
   if (history.length > 200) history.shift();
 }
 
@@ -64,10 +76,20 @@ function closeOverlay() {
 }
 
 function show(nodes) {
+  clearTimeout(endTimeout);
+  endTimeout = null;
   box.replaceChildren(...nodes);
   overlay.classList.add("show");
   const focusTarget = box.querySelector("input,select,button");
   if (focusTarget) focusTarget.focus();
+}
+
+function showAdmin() {
+  openAdmin({
+    show,
+    close: closeOverlay,
+    isActive: node => overlay.classList.contains("show") && box.contains(node)
+  });
 }
 
 function timer(seconds) {
@@ -134,6 +156,15 @@ function drawBoard() {
 }
 
 function update(changed = []) {
+  if (!state) {
+    teamsElement.replaceChildren();
+    board.replaceChildren();
+    $("turn").textContent = "";
+    $("note").textContent = savedGame
+      ? "La partida anterior no se puede recuperar. Empieza una nueva con un banco compartido."
+      : "Crea o selecciona un banco compartido para empezar una partida.";
+    return;
+  }
   if (teamsElement.children.length !== state.names.length) buildTeams();
   [...teamsElement.children].forEach((team, index) => {
     const score = team.querySelector(".sc");
@@ -156,8 +187,8 @@ function update(changed = []) {
   drawBoard();
 }
 
-function newGame(names, nq, ne, tm, questions = state.questions, bank = state.bank) {
-  snapshot();
+function newGame(names, nq, ne, tm, questions, bank) {
+  if (state) snapshot(true);
   state = fresh(names, nq, ne, tm, questions, bank);
   save();
   closeOverlay();
@@ -176,7 +207,7 @@ function resolve(index, scoresAction) {
   save();
   closeOverlay();
   update(changed);
-  if (state.used.every(Boolean)) setTimeout(end, 700);
+  if (state.used.every(Boolean)) endTimeout = setTimeout(end, 700);
 }
 
 function openTile(index) {
@@ -193,29 +224,34 @@ function openTile(index) {
     answer.hidden = true;
     const row = element("div", "row");
 
+    const reveal = (team, awarded) => {
+      stopTimer();
+      answer.hidden = false;
+      row.replaceChildren(button("Continuar", "pri", () => resolve(index, () => {
+        if (team !== null) state.sc[team] += awarded;
+      })));
+    };
+
     const rebound = () => {
+      stopTimer();
       const reboundRow = element("div", "row");
       state.names.forEach((name, team) => {
         if (team !== currentTeam) {
           reboundRow.append(button(name + " +" + half, "tb",
-            () => resolve(index, () => { state.sc[team] += half; }), COL[team]));
+            () => reveal(team, half), COL[team]));
         }
       });
-      reboundRow.append(button("Nadie", "ghost", () => resolve(index, () => {})));
+      reboundRow.append(button("Nadie", "ghost", () => reveal(null, 0)));
       row.replaceChildren(
-        element("p", "hint", "¿Rebote? Otro equipo puede contestar por " + half + " puntos:"),
+        element("p", "hint", "Rebote: ¿qué equipo acertó por " + half + " puntos?"),
         reboundRow
       );
     };
 
-    row.append(button("Ver respuesta", "pri", () => {
-      stopTimer();
-      answer.hidden = false;
-      row.replaceChildren(
-        button("Acierta +" + points, "ok", () => resolve(index, () => { state.sc[currentTeam] += points; })),
-        button("Falla", "ko", rebound)
-      );
-    }));
+    row.append(
+      button("Acierta +" + points, "ok", () => reveal(currentTeam, points)),
+      button("Falla", "ko", rebound)
+    );
     show([
       head,
       element("span", "tag" + (hard ? " hard" : ""), hard ? "Difícil · 20 puntos" : "10 puntos"),
@@ -252,31 +288,29 @@ function openTile(index) {
 }
 
 function settings() {
-  let currentNames = [...state.names];
-  let selectedQuestions = DEFAULT_QUESTIONS;
+  let currentNames = state ? [...state.names] : ["Equipo 1", "Equipo 2", "Equipo 3", "Equipo 4"];
+  const initialBank = state?.bank;
+  let selectedQuestions = [];
   let selectionVersion = 0;
   let bankTouched = false;
   const bankSelect = element("select");
   bankSelect.setAttribute("aria-label", "Banco de preguntas");
-  const builtin = element("option", null, "Informática (incluido)");
-  builtin.value = "";
-  bankSelect.append(builtin);
+  const placeholder = element("option", null, "Selecciona un banco");
+  placeholder.value = "";
+  bankSelect.append(placeholder);
   const bankStatus = element("p", "hint", "Cargando bancos compartidos...");
   bankStatus.setAttribute("role", "status");
   const nq = element("input");
   nq.type = "number";
   nq.min = 5;
-  nq.max = DEFAULT_QUESTIONS.length;
-  nq.value = state.nq || DEFAULT_QUESTIONS.length;
+  nq.value = state?.nq || 5;
   nq.inputMode = "numeric";
 
   const ne = element("input");
   ne.type = "number";
   ne.min = 0;
   ne.max = MAXE;
-  ne.value = state.ne == null
-    ? state.tiles.filter(tile => tile.t === "e").length
-    : state.ne;
+  ne.value = state?.ne ?? 12;
   ne.inputMode = "numeric";
 
   const tm = element("input");
@@ -284,7 +318,7 @@ function settings() {
   tm.min = 0;
   tm.max = 60;
   tm.step = 1;
-  tm.value = state.tm || 0;
+  tm.value = state?.tm || 0;
 
   const timeValue = element("span", "tval");
   const drawTime = () => {
@@ -299,7 +333,7 @@ function settings() {
     option.value = count;
     numberOfTeams.append(option);
   }
-  numberOfTeams.value = String(state.names.length);
+  numberOfTeams.value = String(currentNames.length);
 
   const names = element("div", "names");
   const drawNames = () => {
@@ -348,16 +382,19 @@ function settings() {
     const cleanNames = currentNames.slice(0, count).map((name, index) =>
       name.trim() || "Equipo " + (index + 1)
     );
-    const bank = bankSelect.value ? { id: bankSelect.value, name: bankSelect.selectedOptions[0].textContent } : null;
+    const bank = { id: bankSelect.value, name: bankSelect.selectedOptions[0].textContent };
     newGame(cleanNames, clampQ(nq.value, selectedQuestions.length), clampE(ne.value), clampT(tm.value), selectedQuestions, bank);
   });
+  start.disabled = true;
   row.append(
     start,
+    button("Administrar bancos", "ghost", showAdmin),
     button("Cancelar", "ghost", closeOverlay)
   );
   show([
     element("div", "qt", "Ajustes de la partida"),
     element("p", "hint", "Al empezar, los marcadores vuelven a cero y se barajan las casillas."),
+    ...(!state && savedGame ? [element("p", "hint", "La partida anterior no se puede recuperar. Empieza una nueva con un banco compartido.")] : []),
     form,
     row
   ]);
@@ -365,13 +402,13 @@ function settings() {
     const version = ++selectionVersion;
     start.disabled = true;
     try {
-      let questions;
-      if (bankSelect.value) {
-        bankStatus.textContent = "Cargando preguntas...";
-        questions = await listQuestions(bankSelect.value);
-      } else {
-        questions = DEFAULT_QUESTIONS;
+      selectedQuestions = [];
+      if (!bankSelect.value) {
+        bankStatus.textContent = "Selecciona un banco para empezar.";
+        return;
       }
+      bankStatus.textContent = "Cargando preguntas...";
+      const questions = await listQuestions(bankSelect.value);
       if (version !== selectionVersion) return;
       selectedQuestions = questions;
       nq.max = selectedQuestions.length;
@@ -383,7 +420,9 @@ function settings() {
         bankStatus.textContent = "Este banco necesita al menos 5 preguntas para jugar.";
       }
     } catch (error) {
-      if (version === selectionVersion) bankStatus.textContent = error.message;
+      if (version === selectionVersion) {
+        bankStatus.textContent = error.message;
+      }
     }
   }
   bankSelect.addEventListener("change", () => {
@@ -396,14 +435,18 @@ function settings() {
       option.value = bank.id;
       bankSelect.append(option);
     });
-    if (!bankTouched && state.bank && banks.some(bank => bank.id === state.bank.id)) {
-      bankSelect.value = state.bank.id;
+    if (!bankTouched && initialBank && banks.some(bank => bank.id === initialBank.id)) {
+      bankSelect.value = initialBank.id;
       selectBank();
     } else if (!bankTouched) {
-      bankStatus.textContent = `${DEFAULT_QUESTIONS.length} preguntas disponibles.`;
+      bankStatus.textContent = banks.length
+        ? "Selecciona un banco para empezar."
+        : "No hay bancos disponibles. Crea uno en Administrar bancos.";
     }
   }).catch(error => {
-    if (!bankTouched) bankStatus.textContent = `Bancos compartidos no disponibles: ${error.message} Puedes jugar con el banco incluido.`;
+    if (!bankTouched) {
+      bankStatus.textContent = `Bancos compartidos no disponibles: ${error.message}`;
+    }
   });
 }
 
@@ -413,7 +456,7 @@ function end() {
   const winners = state.names.filter((name, index) => state.sc[index] === maximum);
   const row = element("div", "row");
   row.append(
-    button("Nueva partida", "pri", () => newGame(state.names, state.nq, state.ne, state.tm)),
+    button("Nueva partida", "pri", settings),
     button("Ver marcador", "ghost", closeOverlay)
   );
   show([
@@ -433,33 +476,25 @@ board.addEventListener("click", event => {
 
 $("undo").addEventListener("click", () => {
   if (!history.length) return;
+  clearTimeout(endTimeout);
+  endTimeout = null;
   const names = state.names;
-  state = load(history.pop());
-  if (state.names.length === names.length) state.names = [...names];
+  const previous = history.pop();
+  state = load(previous.value);
+  if (!previous.restoreNames && state.names.length === names.length) state.names = [...names];
   save();
   closeOverlay();
   update();
 });
 
 $("cfg").addEventListener("click", settings);
-$("admin").addEventListener("click", () => openAdmin({ show, close: closeOverlay }));
-$("new").addEventListener("click", () => {
-  const row = element("div", "row");
-  row.append(
-    button("Sí, empezar de nuevo", "ko",
-      () => newGame(state.names, state.nq, state.ne, state.tm)),
-    button("Cancelar", "ghost", closeOverlay)
-  );
-  show([
-    element("div", "qt", "¿Empezar una partida nueva?"),
-    element("p", "hint", "Los marcadores vuelven a cero y se barajan las casillas."),
-    row
-  ]);
-});
+$("admin").addEventListener("click", showAdmin);
+$("new").addEventListener("click", settings);
 
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") closeOverlay();
 });
 
 update();
-if (!load(localStorage.getItem(KEY))) settings();
+if (!state) settings();
+else if (state.used.every(Boolean)) end();

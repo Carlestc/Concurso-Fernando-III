@@ -29,7 +29,8 @@ button {
 
 button:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+textarea:focus-visible {
   outline: 3px solid var(--acc);
   outline-offset: 2px;
 }
@@ -60,6 +61,14 @@ h1 {
 .tools { display: flex; gap: 8px; flex-wrap: wrap; }
 .tools button { background: rgba(255,255,255,.15); color: #fff; }
 .tools button:hover { background: rgba(255,255,255,.25); }
+
+#storage-warning {
+  margin: 12px clamp(16px, 3vw, 32px);
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fff3cc;
+  color: #442d00;
+}
 
 #teams {
   display: grid;
